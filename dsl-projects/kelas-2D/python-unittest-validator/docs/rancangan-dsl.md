@@ -4,9 +4,9 @@
 - **Nama DSL:** Python Unit Test Validator DSL
 - **Nama Kelompok:** `[Isi Nama Kelompok]`
 - **Anggota Kelompok:**
-  1. `[Nama - NIM]`
-  2. `[Nama - NIM]`
-- **Kelas:** `[2C / 2D]`
+  1. `Gharin Fawwaz - 251524102`
+  2. `Rusdya Setiyo Aji - 251524122`
+- **Kelas:** `2D`
 - **Topik DSL:** Validasi Struktur dan Kelengkapan Unit Test Python
 
 ---
