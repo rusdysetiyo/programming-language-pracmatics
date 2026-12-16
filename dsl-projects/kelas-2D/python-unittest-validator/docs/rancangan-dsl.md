@@ -101,3 +101,29 @@ COMMENT: /#[^\n]*/
 %ignore COMMENT
 ```
 
+---
+
+## 6. Rules dan Semantic Analysis
+
+### Daftar Rules Validasi
+Aturan validasi ditulis di dalam berkas `.dsl` (contoh: `test_cases/rules.dsl`):
+
+| No | Aturan DSL | Parameter | Makna / Kondisi `PASS` |
+|----|------------|-----------|------------------------|
+| 1 | `MIN TEST_COUNT <n>` | `n` (bilangan bulat `>= 0`) | Jumlah fungsi uji (`function_definition`) pada berkas Python minimal sebanyak `n`. |
+| 2 | `REQUIRE PREFIX <prefix>` | `prefix` (identifier, misal `test_`) | Seluruh fungsi uji (atau fungsi pada berkas test) harus diawali dengan `<prefix>` (mengabaikan metode bawaan `unittest` seperti `setUp` / `tearDown` jika berada di dalam class `TestCase`). |
+| 3 | `REQUIRE ASSERT` | — | Setiap fungsi uji wajib memiliki minimal satu pernyataan `assert` (`assert_statement`) atau pemanggilan `self.assert*` (`call`). |
+| 4 | `FORBID EMPTY_TEST` | — | Tidak boleh ada fungsi uji yang tubuhnya kosong atau hanya berisi `pass` (`pass_statement`) / docstring saja. |
+
+### Proses Semantic Analysis
+Analisis semantik dilakukan dengan menggabungkan hasil ekstraksi CST **Tree-sitter** (`tree-sitter-python`) dan objek aturan hasil interpretasi **Lark**:
+1. **Ekstraksi CST (Jalur Source Code):**
+   - Menelusuri seluruh node `function_definition` di dalam berkas `.py`.
+   - Untuk setiap fungsi, mencatat nama fungsi (`identifier`), memeriksa apakah di dalam `block`-nya terdapat `assert_statement` atau pemanggilan `self.assert*`, serta memeriksa apakah fungsi hanya berisi `pass_statement` (atau docstring tanpa aksi).
+2. **Interpretasi DSL (Jalur Rules):**
+   - Parser Lark mengubah berkas `.dsl` menjadi parse tree, lalu *interpreter* menerjemahkan setiap node aturan (`min_test_rule`, `prefix_rule`, `require_assert_rule`, `forbid_empty_rule`) menjadi objek/struktur aturan.
+3. **Evaluasi Aturan:**
+   - Setiap aturan dibandingkan dengan data hasil ekstraksi CST.
+   - Jika seluruh syarat aturan terpenuhi, status evaluasi adalah `PASS`; jika ada pelanggaran (misalnya fungsi uji tanpa `assert` atau berisi `pass`), statusnya adalah `FAIL` beserta detail nama fungsi yang melanggar.
+
+
