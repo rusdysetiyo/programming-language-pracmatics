@@ -41,3 +41,63 @@ Memeriksa hal-hal tersebut secara manual memakan waktu, sedangkan menulis aturan
   3. **Larangan Test Kosong:** Fungsi pengujian tidak boleh hanya berisi `pass` tanpa logika pengujian.
   4. **Jumlah Minimal Pengujian:** Berkas pengujian harus memiliki jumlah fungsi uji minimal sesuai ambang batas yang ditentukan pada aturan DSL.
 - **Alasan pemilihan acuan:** `unittest` dan `pytest` adalah standar baku pengujian di ekosistem Python. Aturannya jelas, banyak digunakan secara luas, dan elemen-elemennya (seperti `function_definition`, `assert_statement`, `pass_statement`, serta pemanggilan `self.assert*`) dapat diekstrak secara langsung dari *Concrete Syntax Tree* Tree-sitter tanpa memerlukan analisis aliran data yang kompleks.
+
+---
+
+## 4. Rancangan DSL
+- **Karakteristik:** DSL bersifat deklaratif (*rule-based*), ringkas, dan mudah dibaca menyerupai bahasa Inggris teknis. Setiap blok pemeriksaan diawali dengan `CHECK UNIT_TEST`, diikuti satu atau lebih aturan (*rules*), dan ditutup dengan `END`.
+- **Pengguna:** Mahasiswa, pengajar/asisten praktikum, atau pengembang Python yang ingin memvalidasi kelengkapan dasar berkas *unit test* secara cepat.
+- **Ruang Lingkup:** Validasi struktur statis berkas *unit test* Python (`.py`) yang mencakup jumlah minimal fungsi uji, prefiks nama fungsi uji, keberadaan pernyataan asersi, dan larangan fungsi uji kosong (`pass`).
+
+### Contoh Penggunaan DSL
+```text
+CHECK UNIT_TEST
+    MIN TEST_COUNT 2
+    REQUIRE PREFIX test_
+    REQUIRE ASSERT
+    FORBID EMPTY_TEST
+END
+```
+
+---
+
+## 5. Grammar DSL
+
+### Spesifikasi EBNF
+```ebnf
+check_statement     = "CHECK", "UNIT_TEST", rule, { rule }, "END" ;
+rule                = min_test_rule
+                    | prefix_rule
+                    | require_assert_rule
+                    | forbid_empty_rule ;
+min_test_rule       = "MIN", "TEST_COUNT", number ;
+prefix_rule         = "REQUIRE", "PREFIX", name ;
+require_assert_rule = "REQUIRE", "ASSERT" ;
+forbid_empty_rule   = "FORBID", "EMPTY_TEST" ;
+```
+
+### Implementasi Grammar Lark (`grammar.lark`)
+```lark
+start: check_statement
+
+check_statement: "CHECK" "UNIT_TEST" rule+ "END"
+
+rule: min_test_rule
+    | prefix_rule
+    | require_assert_rule
+    | forbid_empty_rule
+
+min_test_rule: "MIN" "TEST_COUNT" NUMBER
+prefix_rule: "REQUIRE" "PREFIX" NAME
+require_assert_rule: "REQUIRE" "ASSERT"
+forbid_empty_rule: "FORBID" "EMPTY_TEST"
+
+NAME: /[a-zA-Z_][a-zA-Z0-9_]*/
+NUMBER: /[0-9]+/
+COMMENT: /#[^\n]*/
+
+%import common.WS
+%ignore WS
+%ignore COMMENT
+```
+

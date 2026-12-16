@@ -1,0 +1,22 @@
+start: check_statement
+
+check_statement: "CHECK" "UNIT_TEST" rule+ "END"
+
+rule: min_test_rule
+    | prefix_rule
+    | require_assert_rule
+    | forbid_empty_rule
+
+min_test_rule: "MIN" "TEST_COUNT" NUMBER
+prefix_rule: "REQUIRE" "PREFIX" NAME
+require_assert_rule: "REQUIRE" "ASSERT"
+forbid_empty_rule: "FORBID" "EMPTY_TEST"
+
+NAME: /[a-zA-Z_][a-zA-Z0-9_]*/
+NUMBER: /[0-9]+/
+COMMENT: /#[^\n]*/
+
+%import common.WS
+%ignore WS
+%ignore COMMENT
+
