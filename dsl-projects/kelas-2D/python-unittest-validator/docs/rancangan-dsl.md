@@ -14,13 +14,13 @@
 ## 2. Latar Belakang dan Tujuan
 
 ### Latar Belakang
-Dalam pengembangan perangkat lunak menggunakan Python, pengujian unit (*unit testing*) berperan penting untuk memastikan setiap fungsi bekerja sesuai spesifikasi. Namun, dalam praktiknya—terutama pada proyek pemula atau tugas perkuliahan—berkas *unit test* sering kali memiliki kekurangan struktural, seperti:
-1. Fungsi pengujian yang tidak memiliki pernyataan asersi (`assert` atau `self.assert*`), sehingga pengujian selalu lolos tanpa benar-benar memverifikasi keluaran.
-2. Fungsi pengujian yang hanya berisi `pass` (*placeholder test*).
-3. Penamaan fungsi uji yang tidak mengikuti konvensi `test_*`, sehingga tidak terdeteksi oleh *test runner*.
-4. Jumlah kasus uji dalam satu berkas yang terlalu sedikit untuk menguji skenario dasar.
+Dalam pengembangan perangkat lunak menggunakan Python, pengujian unit (*unit testing*) berperan penting untuk memastikan setiap fungsi bekerja sesuai spesifikasi. Namun, dalam praktiknya—baik pada proyek perangkat lunak maupun tugas perkuliahan—*test runner* seperti `pytest` atau `unittest` tetap dapat melaporkan status **lulus (`passed`)** meskipun berkas uji mengandung *test smells* (praktik penulisan test yang buruk), seperti:
+1. **Unknown Test (Tanpa Asersi):** Fungsi pengujian tidak memiliki pernyataan asersi (`assert` atau `self.assert*`), sehingga pengujian tetap lolos tanpa benar-benar memverifikasi keluaran.
+2. **Empty Test:** Fungsi pengujian tidak memiliki pernyataan eksekusi yang bermakna (misalnya hanya berisi `pass` sebagai *placeholder*).
+3. **Salah Konvensi Penamaan (*Silent Discovery Miss*):** Fungsi pengujian tidak diawali prefiks `test_`, sehingga diam-diam dilewati dan tidak dijalankan oleh *test runner*.
+4. **Cakupan Terlalu Minim:** Jumlah kasus uji dalam satu berkas terlalu sedikit untuk menguji skenario dasar (misalnya skenario normal dan skenario batas).
 
-Memeriksa hal-hal tersebut secara manual memakan waktu, sedangkan menulis aturan pemeriksaan secara *hardcode* di dalam program Python membuat aturan sulit diubah atau disesuaikan. Oleh karena itu, diperlukan sebuah *Domain-Specific Language* (DSL) yang bersifat deklaratif untuk mendefinisikan aturan validasi *unit test* Python secara terpisah dari kode pemeriksa.
+Deteksi manual terhadap pelanggaran tersebut bersifat melelahkan dan rawan terlewat, sedangkan penulisan aturan secara *hardcode* di dalam program Python membuat aturan sulit disesuaikan dengan kebutuhan proyek atau rubrik penilaian yang berbeda. Oleh karena itu, diperlukan sebuah *Domain-Specific Language* (DSL) yang bersifat deklaratif untuk mendefinisikan aturan validasi *unit test* Python sebagai *quality gate* statis sebelum pengujian dijalankan.
 
 ### Tujuan
 1. Merancang DSL sederhana menggunakan notasi EBNF dan parser **Lark** untuk menuliskan aturan validasi struktur *unit test* Python.
@@ -31,16 +31,16 @@ Memeriksa hal-hal tersebut secara manual memakan waktu, sedangkan menulis aturan
 ---
 
 ## 3. Praktik atau Standar Acuan
-- **Nama standar/praktik:** Konvensi Penulisan dan *Test Discovery* pada Python `unittest` dan `pytest`
+- **Nama standar/praktik:** Konvensi *Test Discovery* Python (`unittest` & `pytest`) serta Taksonomi *Test Smells* (`tsDetect` / xUnit Guidelines)
 - **Sumber referensi:**
   - Python Software Foundation — *`unittest` — Unit testing framework*: https://docs.python.org/3/library/unittest.html
   - `pytest` Documentation — *Conventions for Python test discovery*: https://docs.pytest.org/en/stable/explanation/goodpractices.html
+  - Peruma, A., Almalki, K., Newman, C. D., Mkaouer, M. W., Ouni, A., & Palomba, F. (2020) — *tsDetect: An Open Source Test Smells Detection Tool* (ESEC/FSE '20): https://doi.org/10.1145/3368089.3417921
 - **Ketentuan yang digunakan:**
   1. **Konvensi Penamaan (`test_*`):** Setiap fungsi atau metode pengujian harus diawali dengan prefiks `test_` agar dapat dikenali oleh *test runner*.
-  2. **Keberadaan Asersi:** Setiap fungsi pengujian wajib memiliki minimal satu pernyataan asersi (`assert` pada `pytest` atau pemanggilan `self.assert*` pada `unittest`).
-  3. **Larangan Test Kosong:** Fungsi pengujian tidak boleh hanya berisi `pass` tanpa logika pengujian.
+  2. **Keberadaan Asersi (*Unknown Test*):** Mengacu pada definisi *Unknown Test* di `tsDetect`, setiap fungsi pengujian wajib memiliki minimal satu pernyataan asersi (`assert` pada `pytest` atau pemanggilan `self.assert*` pada `unittest`).
+  3. **Larangan Test Kosong (*Empty Test*):** Mengacu pada definisi *Empty Test* di `tsDetect`, fungsi pengujian tidak boleh kosong atau hanya berisi `pass` tanpa pernyataan yang dapat dieksekusi.
   4. **Jumlah Minimal Pengujian:** Berkas pengujian harus memiliki jumlah fungsi uji minimal sesuai ambang batas yang ditentukan pada aturan DSL.
-- **Alasan pemilihan acuan:** `unittest` dan `pytest` adalah standar baku pengujian di ekosistem Python. Aturannya jelas, banyak digunakan secara luas, dan elemen-elemennya (seperti `function_definition`, `assert_statement`, `pass_statement`, serta pemanggilan `self.assert*`) dapat diekstrak secara langsung dari *Concrete Syntax Tree* Tree-sitter tanpa memerlukan analisis aliran data yang kompleks.
 
 ---
 
@@ -125,5 +125,13 @@ Analisis semantik dilakukan dengan menggabungkan hasil ekstraksi CST **Tree-sitt
 3. **Evaluasi Aturan:**
    - Setiap aturan dibandingkan dengan data hasil ekstraksi CST.
    - Jika seluruh syarat aturan terpenuhi, status evaluasi adalah `PASS`; jika ada pelanggaran (misalnya fungsi uji tanpa `assert` atau berisi `pass`), statusnya adalah `FAIL` beserta detail nama fungsi yang melanggar.
+
+---
+
+## 10. Referensi
+1. Peruma, A., Almalki, K., Newman, C. D., Mkaouer, M. W., Ouni, A., & Palomba, F. (2020). *tsDetect: An Open Source Test Smells Detection Tool*. In *Proceedings of the 28th ACM Joint European Software Engineering Conference and Symposium on the Foundations of Software Engineering (ESEC/FSE ’20)*, November 8–13, 2020, Virtual Event, USA, pp. 1–5. ACM. https://doi.org/10.1145/3368089.3417921 (Situs proyek: https://testsmells.github.io/)
+2. Python Software Foundation. *`unittest` — Unit testing framework*. Python 3 Documentation. https://docs.python.org/3/library/unittest.html
+3. `pytest` Development Team. *Good Integration Practices — Conventions for Python test discovery*. https://docs.pytest.org/en/stable/explanation/goodpractices.html
+
 
 
