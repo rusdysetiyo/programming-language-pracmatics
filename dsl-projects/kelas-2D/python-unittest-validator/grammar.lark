@@ -1,0 +1,38 @@
+start: check_statement
+
+check_statement: "CHECK" "UNIT_TEST" rule+ "END"
+
+?rule: min_assert_rule
+     | max_assert_rule
+     | prefix_rule
+     | class_prefix_rule
+     | require_assert_rule
+     | require_message_rule
+     | forbid_rule
+
+min_assert_rule: "MIN" "ASSERT_COUNT" NUMBER
+max_assert_rule: "MAX" "ASSERT_COUNT" NUMBER
+prefix_rule: "REQUIRE" "PREFIX" NAME
+class_prefix_rule: "REQUIRE" "CLASS_PREFIX" NAME
+require_assert_rule: "REQUIRE" "ASSERT"
+require_message_rule: "REQUIRE" "ASSERT_MESSAGE"
+
+forbid_rule: "FORBID" forbid_target
+
+?forbid_target: "EMPTY_TEST"         -> empty_test
+              | "TRIVIAL_ASSERT"     -> trivial_assert
+              | "DUPLICATE_ASSERT"   -> duplicate_assert
+              | "CONDITIONAL"        -> conditional
+              | "SLEEP"              -> sleep
+              | "PRINT"              -> print_call
+              | "SKIP"               -> skip
+              | "EXCEPTION_HANDLING" -> exception_handling
+              | "MAGIC_NUMBER"       -> magic_number
+
+NAME: /[a-zA-Z_][a-zA-Z0-9_]*/
+NUMBER: /[0-9]+/
+COMMENT: /#[^\n]*/
+
+%import common.WS
+%ignore WS
+%ignore COMMENT
