@@ -28,3 +28,16 @@ Pengujian berkas Python (`.py`) dilakukan menggunakan seluruh 15 aturan pada [`r
   - Penggunaan `pytest.raises` dihitung sebagai asersi dan tidak melanggar `FORBID EXCEPTION_HANDLING`.
   - Angka selain pengecualian disimpan ke variabel bernama sebelum asersi, sedangkan literal `0` dan `-1` di dalam asersi tetap diizinkan oleh `FORBID MAGIC_NUMBER`.
 - **Ekspektasi Hasil:** Seluruh 15 aturan `PASS` (`15/15 rules passed`).
+
+---
+
+## TC-02 — Valid Unit Test (Gaya `unittest.TestCase`)
+- **Berkas:** [`valid_unittest.py`](valid_unittest.py)
+- **Deskripsi:** Berkas Python bergaya `unittest` dengan dua class (`KalkulatorCase(unittest.TestCase)` dan `TestOperasiError(TestCase)`). Sekaligus menguji pengecualian yang valid pada gaya `unittest`:
+  - `KalkulatorCase` tidak diawali `Test`, tetapi tetap valid terhadap `REQUIRE CLASS_PREFIX Test` karena merupakan turunan `unittest.TestCase`.
+  - Metode hook `setUp` (tanpa asersi) tidak memicu `REQUIRE PREFIX test_`.
+  - `test_penjumlahan_satu_asersi` hanya memiliki 1 asersi tanpa pesan sehingga tetap valid terhadap `REQUIRE ASSERT_MESSAGE`.
+  - `test_multi_asersi_berpesan` memiliki 3 asersi yang seluruhnya berpesan (baik argumen posisional maupun `msg=`), dan hanya memakai literal pengecualian `0` dan `1.0` di dalam asersi.
+  - `test_pembagian_nol_raises` menggunakan `with self.assertRaises(ZeroDivisionError)` yang dihitung sebagai asersi dan tidak melanggar `FORBID EXCEPTION_HANDLING`.
+- **Ekspektasi Hasil:** Seluruh 15 aturan `PASS` (`15/15 rules passed`).
+
