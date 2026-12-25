@@ -41,3 +41,24 @@ Pengujian berkas Python (`.py`) dilakukan menggunakan seluruh 15 aturan pada [`r
   - `test_pembagian_nol_raises` menggunakan `with self.assertRaises(ZeroDivisionError)` yang dihitung sebagai asersi dan tidak melanggar `FORBID EXCEPTION_HANDLING`.
 - **Ekspektasi Hasil:** Seluruh 15 aturan `PASS` (`15/15 rules passed`).
 
+---
+
+## TC-03 — Invalid Prefix Fungsi Uji (`REQUIRE PREFIX test_`)
+- **Berkas:** [`invalid_prefix.py`](invalid_prefix.py)
+- **Deskripsi:** Memuat fungsi top-level `cek_pengurangan` dan method `TestPerkalian.verifikasi_perkalian` yang keduanya berisi pernyataan `assert`, tidak berawalan `test_` maupun `_`, serta tidak dipanggil dari fungsi lain di berkas yang sama.
+- **Ekspektasi Hasil:**
+  - `REQUIRE PREFIX test_` → `FAIL` (melaporkan `cek_pengurangan` dan `verifikasi_perkalian`)
+  - 14 aturan lainnya → `PASS`
+  - **Ringkasan:** `14/15 rules passed`
+
+---
+
+## TC-04 — Invalid Prefix Class Uji (`REQUIRE CLASS_PREFIX Test`)
+- **Berkas:** [`invalid_class_prefix.py`](invalid_class_prefix.py)
+- **Deskripsi:** Memuat `class CekKalkulator` yang memiliki method uji `test_penjumlahan` yang valid, tetapi nama class tidak diawali `Test` dan bukan turunan `unittest.TestCase`.
+- **Ekspektasi Hasil:**
+  - `REQUIRE CLASS_PREFIX Test` → `FAIL` (melaporkan `CekKalkulator`)
+  - 14 aturan lainnya → `PASS`
+  - **Ringkasan:** `14/15 rules passed`
+
+
