@@ -61,4 +61,26 @@ Pengujian berkas Python (`.py`) dilakukan menggunakan seluruh 15 aturan pada [`r
   - 14 aturan lainnya → `PASS`
   - **Ringkasan:** `14/15 rules passed`
 
+---
+
+## TC-05 — Invalid Tanpa Asersi (`REQUIRE ASSERT` & `MIN ASSERT_COUNT 1`)
+- **Berkas:** [`invalid_no_assert.py`](invalid_no_assert.py)
+- **Deskripsi:** Memuat fungsi `test_tanpa_asersi` (memiliki statement eksekusi namun tanpa asersi sama sekali) dan `test_hanya_mock_assert` (hanya memanggil `mock_layanan.assert_called_with(...)` yang tidak dihitung sebagai asersi sesuai Bab 4.3 butir 3).
+- **Ekspektasi Hasil:**
+  - `REQUIRE ASSERT` → `FAIL` (melaporkan `test_tanpa_asersi` dan `test_hanya_mock_assert`)
+  - `MIN ASSERT_COUNT 1` → `FAIL` (melaporkan `test_tanpa_asersi` dan `test_hanya_mock_assert`)
+  - 13 aturan lainnya → `PASS`
+  - **Ringkasan:** `13/15 rules passed`
+
+---
+
+## TC-06 — Invalid Melebihi Batas Asersi (`MAX ASSERT_COUNT 5`)
+- **Berkas:** [`invalid_max_assert.py`](invalid_max_assert.py)
+- **Deskripsi:** Memuat fungsi `test_terlalu_banyak_asersi` dengan 6 pernyataan `assert` yang semuanya unik, tidak trivial, berpesan, dan bebas *magic number*, sehingga hanya melanggar batas maksimal 5 asersi.
+- **Ekspektasi Hasil:**
+  - `MAX ASSERT_COUNT 5` → `FAIL` (melaporkan `test_terlalu_banyak_asersi`)
+  - 14 aturan lainnya → `PASS`
+  - **Ringkasan:** `14/15 rules passed`
+
+
 
