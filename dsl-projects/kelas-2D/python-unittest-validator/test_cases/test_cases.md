@@ -92,4 +92,14 @@ Pengujian berkas Python (`.py`) dilakukan menggunakan seluruh 15 aturan pada [`r
   - 14 aturan lainnya → `PASS`
   - **Ringkasan:** `14/15 rules passed`
 
+---
 
+## TC-08 — Invalid Test Kosong (`FORBID EMPTY_TEST`)
+- **Berkas:** [`invalid_empty_test.py`](invalid_empty_test.py)
+- **Deskripsi:** Memuat tiga variasi fungsi uji kosong sesuai spesifikasi: `test_hanya_pass` (`pass` dan komentar), `test_hanya_ellipsis` (`...`), dan `test_hanya_docstring` (hanya docstring).
+- **Ekspektasi Hasil:**
+  - `FORBID EMPTY_TEST` → `FAIL` (melaporkan `test_hanya_pass`, `test_hanya_ellipsis`, dan `test_hanya_docstring`)
+  - `REQUIRE ASSERT` → `FAIL` (karena fungsi kosong tidak memiliki asersi)
+  - `MIN ASSERT_COUNT 1` → `FAIL` (karena fungsi kosong tidak memiliki asersi)
+  - 12 aturan lainnya → `PASS`
+  - **Ringkasan:** `12/15 rules passed`
