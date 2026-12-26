@@ -82,5 +82,14 @@ Pengujian berkas Python (`.py`) dilakukan menggunakan seluruh 15 aturan pada [`r
   - 14 aturan lainnya → `PASS`
   - **Ringkasan:** `14/15 rules passed`
 
+---
+
+## TC-07 — Invalid Pesan Asersi (`REQUIRE ASSERT_MESSAGE`)
+- **Berkas:** [`invalid_assert_message.py`](invalid_assert_message.py)
+- **Deskripsi:** Memuat fungsi `test_multi_assert_tanpa_pesan` (2 `assert` dengan salah satu tanpa pesan) dan metode `TestPesanUnittest.test_self_assert_tanpa_pesan` (2 `self.assertEqual` tanpa pesan) untuk menguji deteksi *Assertion Roulette* pada gaya `pytest` maupun `unittest`.
+- **Ekspektasi Hasil:**
+  - `REQUIRE ASSERT_MESSAGE` → `FAIL` (melaporkan `test_multi_assert_tanpa_pesan` dan `test_self_assert_tanpa_pesan`)
+  - 14 aturan lainnya → `PASS`
+  - **Ringkasan:** `14/15 rules passed`
 
 
