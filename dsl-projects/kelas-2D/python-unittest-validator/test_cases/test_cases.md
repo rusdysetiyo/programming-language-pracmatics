@@ -133,3 +133,13 @@ Pengujian berkas Python (`.py`) dilakukan menggunakan seluruh 15 aturan pada [`r
   - `FORBID CONDITIONAL` → `FAIL` (melaporkan kelima fungsi uji)
   - 14 aturan lainnya → `PASS`
   - **Ringkasan:** `14/15 rules passed`
+
+---
+
+## TC-12 — Invalid Pemanggilan `sleep` (`FORBID SLEEP`)
+- **Berkas:** [`invalid_sleep.py`](invalid_sleep.py)
+- **Deskripsi:** Memuat pemanggilan `time.sleep(...)` (`test_dengan_time_sleep`) dan `sleep(...)` (`test_dengan_direct_sleep`) di dalam fungsi uji.
+- **Ekspektasi Hasil:**
+  - `FORBID SLEEP` → `FAIL` (melaporkan `test_dengan_time_sleep` dan `test_dengan_direct_sleep`)
+  - 14 aturan lainnya → `PASS`
+  - **Ringkasan:** `14/15 rules passed`
