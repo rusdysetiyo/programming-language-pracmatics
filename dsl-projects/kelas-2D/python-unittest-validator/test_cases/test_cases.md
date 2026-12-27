@@ -123,3 +123,13 @@ Pengujian berkas Python (`.py`) dilakukan menggunakan seluruh 15 aturan pada [`r
   - `FORBID DUPLICATE_ASSERT` → `FAIL` (melaporkan `test_duplikat_pytest` dan `test_duplikat_unittest`)
   - 14 aturan lainnya → `PASS`
   - **Ringkasan:** `14/15 rules passed`
+
+---
+
+## TC-11 — Invalid Logika Kondisional (`FORBID CONDITIONAL`)
+- **Berkas:** [`invalid_conditional.py`](invalid_conditional.py)
+- **Deskripsi:** Memuat lima fungsi uji yang masing-masing mengandung `if`, `for`, `while`, `match`, dan ekspresi kondisional (`a if cond else b`).
+- **Ekspektasi Hasil:**
+  - `FORBID CONDITIONAL` → `FAIL` (melaporkan kelima fungsi uji)
+  - 14 aturan lainnya → `PASS`
+  - **Ringkasan:** `14/15 rules passed`
