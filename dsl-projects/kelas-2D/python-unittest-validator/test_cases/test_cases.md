@@ -113,3 +113,13 @@ Pengujian berkas Python (`.py`) dilakukan menggunakan seluruh 15 aturan pada [`r
   - `FORBID TRIVIAL_ASSERT` → `FAIL` (melaporkan `test_trivial_pytest` dan `test_trivial_unittest`)
   - 14 aturan lainnya → `PASS`
   - **Ringkasan:** `14/15 rules passed`
+
+---
+
+## TC-10 — Invalid Asersi Duplikat (`FORBID DUPLICATE_ASSERT`)
+- **Berkas:** [`invalid_duplicate_assert.py`](invalid_duplicate_assert.py)
+- **Deskripsi:** Memuat dua asersi identik dalam satu fungsi pada gaya `pytest` (`test_duplikat_pytest`) dan `unittest` (`TestDuplikatUnittest.test_duplikat_unittest`).
+- **Ekspektasi Hasil:**
+  - `FORBID DUPLICATE_ASSERT` → `FAIL` (melaporkan `test_duplikat_pytest` dan `test_duplikat_unittest`)
+  - 14 aturan lainnya → `PASS`
+  - **Ringkasan:** `14/15 rules passed`
