@@ -103,3 +103,13 @@ Pengujian berkas Python (`.py`) dilakukan menggunakan seluruh 15 aturan pada [`r
   - `MIN ASSERT_COUNT 1` → `FAIL` (karena fungsi kosong tidak memiliki asersi)
   - 12 aturan lainnya → `PASS`
   - **Ringkasan:** `12/15 rules passed`
+
+---
+
+## TC-09 — Invalid Asersi Trivial (`FORBID TRIVIAL_ASSERT`)
+- **Berkas:** [`invalid_trivial_assert.py`](invalid_trivial_assert.py)
+- **Deskripsi:** Memuat pola asersi trivial pada gaya `pytest` (`assert True`, `assert 1 == 1`, `assert nilai == nilai`) dan `unittest` (`self.assertTrue(True, ...)`, `self.assertEqual(angka, angka, ...)`).
+- **Ekspektasi Hasil:**
+  - `FORBID TRIVIAL_ASSERT` → `FAIL` (melaporkan `test_trivial_pytest` dan `test_trivial_unittest`)
+  - 14 aturan lainnya → `PASS`
+  - **Ringkasan:** `14/15 rules passed`
