@@ -143,3 +143,13 @@ Pengujian berkas Python (`.py`) dilakukan menggunakan seluruh 15 aturan pada [`r
   - `FORBID SLEEP` → `FAIL` (melaporkan `test_dengan_time_sleep` dan `test_dengan_direct_sleep`)
   - 14 aturan lainnya → `PASS`
   - **Ringkasan:** `14/15 rules passed`
+
+---
+
+## TC-13 — Invalid Pemanggilan `print` (`FORBID PRINT`)
+- **Berkas:** [`invalid_print.py`](invalid_print.py)
+- **Deskripsi:** Memuat pemanggilan `print(...)` di dalam fungsi uji `test_dengan_print`.
+- **Ekspektasi Hasil:**
+  - `FORBID PRINT` → `FAIL` (melaporkan `test_dengan_print`)
+  - 14 aturan lainnya → `PASS`
+  - **Ringkasan:** `14/15 rules passed`
