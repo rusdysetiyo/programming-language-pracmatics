@@ -153,3 +153,13 @@ Pengujian berkas Python (`.py`) dilakukan menggunakan seluruh 15 aturan pada [`r
   - `FORBID PRINT` → `FAIL` (melaporkan `test_dengan_print`)
   - 14 aturan lainnya → `PASS`
   - **Ringkasan:** `14/15 rules passed`
+
+---
+
+## TC-14 — Invalid Test yang Di-skip (`FORBID SKIP`)
+- **Berkas:** [`invalid_skip.py`](invalid_skip.py)
+- **Deskripsi:** Memuat seluruh pola skip: dekorator `@pytest.mark.skip`, `@pytest.mark.skipif`, `@unittest.skip` pada class dan method, serta pemanggilan `pytest.skip()` dan `self.skipTest()`.
+- **Ekspektasi Hasil:**
+  - `FORBID SKIP` → `FAIL` (melaporkan seluruh fungsi/class yang di-skip)
+  - 14 aturan lainnya → `PASS`
+  - **Ringkasan:** `14/15 rules passed`
