@@ -4,7 +4,7 @@ DSL deklaratif untuk memeriksa struktur dan kualitas dasar *unit test* Python (`
 
 ## Identitas
 - **Kelas:** 2D
-- **Nama Kelompok:** `Komisi Pemberantasan Test Palsu`
+- **Nama Kelompok:** `Ingin Balik Kampung, Namun Terhalang Tubes`
 - **Anggota:**
   - Gharin Fawwaz - 251524102
   - Rusdya Setiyo Aji - 251524122

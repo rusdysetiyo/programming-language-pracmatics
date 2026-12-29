@@ -2,7 +2,7 @@
 
 ## 1. Identitas Proyek
 - **Nama DSL:** Python Unit Test Validator DSL
-- **Nama Kelompok:** `Komisi Pemberantasan Test Palsu`
+- **Nama Kelompok:** `Ingin Balik Kampung, Namun Terhalang Tubes`
 - **Anggota Kelompok:**
   1. `Gharin Fawwaz - 251524102`
   2. `Rusdya Setiyo Aji - 251524122`
