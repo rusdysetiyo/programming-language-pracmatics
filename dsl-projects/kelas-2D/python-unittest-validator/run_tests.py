@@ -1,4 +1,4 @@
-"""Menjalankan TC-01 s.d. TC-14 pada test_cases/test_cases.md.
+"""Menjalankan TC-01 s.d. TC-16 pada test_cases/test_cases.md.
 
 Pemakaian: python run_tests.py
 Exit code: 0 = semua test case sesuai ekspektasi, 1 = ada yang tidak sesuai.
@@ -40,6 +40,11 @@ TEST_CASES = [
      {"FORBID PRINT": {"test_dengan_print"}}),
     ("TC-14", "invalid_skip.py",
      {"FORBID SKIP": {"test_dalam_class_skip", "test_skip_pytest_call", "test_skip_pytest_decorator", "test_skip_unittest_call", "test_skip_unittest_decorator", "test_skipif_pytest_decorator"}}),
+    ("TC-15", "invalid_exception_handling.py",
+     {"FORBID EXCEPTION_HANDLING": {"test_dengan_try_except", "test_dengan_raise"}}),
+    ("TC-16", "invalid_magic_number.py",
+     {"FORBID MAGIC_NUMBER": {"test_magic_number_langsung", "test_magic_number_bersarang",
+                              "test_magic_number_keyword_arg"}}),
 ]
 
 
