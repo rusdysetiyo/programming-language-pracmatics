@@ -173,3 +173,12 @@ Pengujian berkas Python (`.py`) dilakukan menggunakan seluruh 15 aturan pada [`r
   - `FORBID EXCEPTION_HANDLING` → `FAIL` (melaporkan `test_dengan_try_except` dan `test_dengan_raise`)
   - 14 aturan lainnya → `PASS`
   - **Ringkasan:** `14/15 rules passed`
+
+---
+
+## TC-16 — Invalid Magic Number (`FORBID MAGIC_NUMBER`)
+- **Berkas:** [`invalid_magic_number.py`](invalid_magic_number.py)
+- **Deskripsi:** Memuat tiga variasi literal numerik non-pengecualian di dalam ekspresi asersi sesuai Bab 4.3 butir 6: literal langsung (`assert hasil == 42`), literal bersarang di argumen fungsi (`assert _tambah(2, 3) == expected`), dan argumen kata kunci (`self.assertAlmostEqual(..., places=2)`).
+- **Ekspektasi Hasil:**
+  - `FORBID MAGIC_NUMBER` → `FAIL` (melaporkan `test_magic_number_langsung`, `test_magic_number_bersarang`, dan `test_magic_number_keyword_arg`)
+  - 14 aturan lainnya → `PASS`
