@@ -82,5 +82,84 @@ Pengujian berkas Python (`.py`) dilakukan menggunakan seluruh 15 aturan pada [`r
   - 14 aturan lainnya → `PASS`
   - **Ringkasan:** `14/15 rules passed`
 
+---
 
+## TC-07 — Invalid Pesan Asersi (`REQUIRE ASSERT_MESSAGE`)
+- **Berkas:** [`invalid_assert_message.py`](invalid_assert_message.py)
+- **Deskripsi:** Memuat fungsi `test_multi_assert_tanpa_pesan` (2 `assert` dengan salah satu tanpa pesan) dan metode `TestPesanUnittest.test_self_assert_tanpa_pesan` (2 `self.assertEqual` tanpa pesan) untuk menguji deteksi *Assertion Roulette* pada gaya `pytest` maupun `unittest`.
+- **Ekspektasi Hasil:**
+  - `REQUIRE ASSERT_MESSAGE` → `FAIL` (melaporkan `test_multi_assert_tanpa_pesan` dan `test_self_assert_tanpa_pesan`)
+  - 14 aturan lainnya → `PASS`
+  - **Ringkasan:** `14/15 rules passed`
 
+---
+
+## TC-08 — Invalid Test Kosong (`FORBID EMPTY_TEST`)
+- **Berkas:** [`invalid_empty_test.py`](invalid_empty_test.py)
+- **Deskripsi:** Memuat tiga variasi fungsi uji kosong sesuai spesifikasi: `test_hanya_pass` (`pass` dan komentar), `test_hanya_ellipsis` (`...`), dan `test_hanya_docstring` (hanya docstring).
+- **Ekspektasi Hasil:**
+  - `FORBID EMPTY_TEST` → `FAIL` (melaporkan `test_hanya_pass`, `test_hanya_ellipsis`, dan `test_hanya_docstring`)
+  - `REQUIRE ASSERT` → `FAIL` (karena fungsi kosong tidak memiliki asersi)
+  - `MIN ASSERT_COUNT 1` → `FAIL` (karena fungsi kosong tidak memiliki asersi)
+  - 12 aturan lainnya → `PASS`
+  - **Ringkasan:** `12/15 rules passed`
+
+---
+
+## TC-09 — Invalid Asersi Trivial (`FORBID TRIVIAL_ASSERT`)
+- **Berkas:** [`invalid_trivial_assert.py`](invalid_trivial_assert.py)
+- **Deskripsi:** Memuat pola asersi trivial pada gaya `pytest` (`assert True`, `assert 1 == 1`, `assert nilai == nilai`) dan `unittest` (`self.assertTrue(True, ...)`, `self.assertEqual(angka, angka, ...)`).
+- **Ekspektasi Hasil:**
+  - `FORBID TRIVIAL_ASSERT` → `FAIL` (melaporkan `test_trivial_pytest` dan `test_trivial_unittest`)
+  - 14 aturan lainnya → `PASS`
+  - **Ringkasan:** `14/15 rules passed`
+
+---
+
+## TC-10 — Invalid Asersi Duplikat (`FORBID DUPLICATE_ASSERT`)
+- **Berkas:** [`invalid_duplicate_assert.py`](invalid_duplicate_assert.py)
+- **Deskripsi:** Memuat dua asersi identik dalam satu fungsi pada gaya `pytest` (`test_duplikat_pytest`) dan `unittest` (`TestDuplikatUnittest.test_duplikat_unittest`).
+- **Ekspektasi Hasil:**
+  - `FORBID DUPLICATE_ASSERT` → `FAIL` (melaporkan `test_duplikat_pytest` dan `test_duplikat_unittest`)
+  - 14 aturan lainnya → `PASS`
+  - **Ringkasan:** `14/15 rules passed`
+
+---
+
+## TC-11 — Invalid Logika Kondisional (`FORBID CONDITIONAL`)
+- **Berkas:** [`invalid_conditional.py`](invalid_conditional.py)
+- **Deskripsi:** Memuat lima fungsi uji yang masing-masing mengandung `if`, `for`, `while`, `match`, dan ekspresi kondisional (`a if cond else b`).
+- **Ekspektasi Hasil:**
+  - `FORBID CONDITIONAL` → `FAIL` (melaporkan kelima fungsi uji)
+  - 14 aturan lainnya → `PASS`
+  - **Ringkasan:** `14/15 rules passed`
+
+---
+
+## TC-12 — Invalid Pemanggilan `sleep` (`FORBID SLEEP`)
+- **Berkas:** [`invalid_sleep.py`](invalid_sleep.py)
+- **Deskripsi:** Memuat pemanggilan `time.sleep(...)` (`test_dengan_time_sleep`) dan `sleep(...)` (`test_dengan_direct_sleep`) di dalam fungsi uji.
+- **Ekspektasi Hasil:**
+  - `FORBID SLEEP` → `FAIL` (melaporkan `test_dengan_time_sleep` dan `test_dengan_direct_sleep`)
+  - 14 aturan lainnya → `PASS`
+  - **Ringkasan:** `14/15 rules passed`
+
+---
+
+## TC-13 — Invalid Pemanggilan `print` (`FORBID PRINT`)
+- **Berkas:** [`invalid_print.py`](invalid_print.py)
+- **Deskripsi:** Memuat pemanggilan `print(...)` di dalam fungsi uji `test_dengan_print`.
+- **Ekspektasi Hasil:**
+  - `FORBID PRINT` → `FAIL` (melaporkan `test_dengan_print`)
+  - 14 aturan lainnya → `PASS`
+  - **Ringkasan:** `14/15 rules passed`
+
+---
+
+## TC-14 — Invalid Test yang Di-skip (`FORBID SKIP`)
+- **Berkas:** [`invalid_skip.py`](invalid_skip.py)
+- **Deskripsi:** Memuat seluruh pola skip: dekorator `@pytest.mark.skip`, `@pytest.mark.skipif`, `@unittest.skip` pada class dan method, serta pemanggilan `pytest.skip()` dan `self.skipTest()`.
+- **Ekspektasi Hasil:**
+  - `FORBID SKIP` → `FAIL` (melaporkan seluruh fungsi/class yang di-skip)
+  - 14 aturan lainnya → `PASS`
+  - **Ringkasan:** `14/15 rules passed`
