@@ -163,3 +163,13 @@ Pengujian berkas Python (`.py`) dilakukan menggunakan seluruh 15 aturan pada [`r
   - `FORBID SKIP` → `FAIL` (melaporkan seluruh fungsi/class yang di-skip)
   - 14 aturan lainnya → `PASS`
   - **Ringkasan:** `14/15 rules passed`
+
+---
+
+## TC-15 — Invalid Penanganan Exception (`FORBID EXCEPTION_HANDLING`)
+- **Berkas:** [`invalid_exception_handling.py`](invalid_exception_handling.py)
+- **Deskripsi:** Memuat fungsi uji dengan blok `try/except` (`test_dengan_try_except`) dan pernyataan `raise` langsung (`test_dengan_raise`).
+- **Ekspektasi Hasil:**
+  - `FORBID EXCEPTION_HANDLING` → `FAIL` (melaporkan `test_dengan_try_except` dan `test_dengan_raise`)
+  - 14 aturan lainnya → `PASS`
+  - **Ringkasan:** `14/15 rules passed`
