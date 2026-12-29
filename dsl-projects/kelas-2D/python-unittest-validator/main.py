@@ -1,17 +1,20 @@
-"""Python Unit Test Validator DSL.
+"""Python Unit Test Validator DSL (Lark + Tree-sitter).
 
 Pemakaian: python main.py <berkas_test.py> [berkas_aturan.dsl]
 Exit code: 0 = semua aturan PASS, 1 = ada FAIL, 2 = galat (DSL/berkas).
 """
-import ast
+import ast  # hanya untuk membaca nilai literal (literal_eval)
 import sys
 from pathlib import Path
 
+import tree_sitter_python
 from lark import Lark
 from lark.exceptions import LarkError
+from tree_sitter import Language, Parser
 
 BASE = Path(__file__).resolve().parent
 PARSER = Lark((BASE / "grammar.lark").read_text(encoding="utf-8"), parser="lalr")
+PY_PARSER = Parser(Language(tree_sitter_python.language()))
 
 ALLOWED_NUMBERS = {0, 1, -1}
 # Jumlah argumen posisional sebelum `msg` pada metode unittest
@@ -73,29 +76,88 @@ def label(name, value):
     return LABELS[name] if value is None else f"{LABELS[name]} {value}"
 
 
-# ---------- Ekstraksi source code (ast) ----------
+# ---------- Bantuan CST ----------
+def text(node):
+    return node.text.decode("utf-8")
+
+
+def line(node):
+    return node.start_point[0] + 1
+
+
+def named(node):
+    """Anak bernama, tanpa komentar."""
+    return [c for c in node.named_children if c.type != "comment"]
+
+
+def unwrap(node):
+    while node.type == "parenthesized_expression":
+        node = named(node)[0]
+    return node
+
+
+def walk(node):
+    stack = [node]
+    while stack:
+        current = stack.pop()
+        yield current
+        stack.extend(reversed(current.children))
+
+
+def literal(node):
+    try:
+        return ast.literal_eval(text(node))
+    except (ValueError, SyntaxError):
+        return None
+
+
 def dotted(node):
     """`pytest.mark.skip(...)` -> 'pytest.mark.skip'."""
-    if isinstance(node, ast.Call):
-        node = node.func
+    node = unwrap(node)
+    if node.type == "call":
+        node = node.child_by_field_name("function")
     parts = []
-    while isinstance(node, ast.Attribute):
-        parts.append(node.attr)
-        node = node.value
-    if isinstance(node, ast.Name):
-        parts.append(node.id)
+    while node.type == "attribute":
+        parts.append(text(node.child_by_field_name("attribute")))
+        node = unwrap(node.child_by_field_name("object"))
+    if node.type == "identifier":
+        parts.append(text(node))
     return ".".join(reversed(parts))
-
-
-def assertions(func):
-    found = [n for n in ast.walk(func) if isinstance(n, ast.Assert) or (
-        isinstance(n, ast.Call) and (dotted(n) == "pytest.raises"
-                                     or dotted(n).startswith("self.assert")))]
-    return sorted(found, key=lambda n: (n.lineno, n.col_offset))
 
 
 def method_name(call):
     return dotted(call).split(".")[-1]
+
+
+def arguments(call):
+    """(argumen posisional, [(nama_keyword, nilai)])."""
+    args = call.child_by_field_name("arguments")
+    if args.type == "generator_expression":
+        return [args], []
+    positional, keywords = [], []
+    for child in named(args):
+        if child.type == "keyword_argument":
+            keywords.append((text(child.child_by_field_name("name")),
+                             child.child_by_field_name("value")))
+        elif child.type == "dictionary_splat":
+            keywords.append((None, child))
+        else:
+            positional.append(child)
+    return positional, keywords
+
+
+# ---------- Asersi ----------
+def is_assertion(node):
+    if node.type == "assert_statement":
+        return True
+    if node.type != "call":
+        return False
+    name = dotted(node)
+    return name == "pytest.raises" or name.startswith("self.assert")
+
+
+def assertions(func):
+    return sorted(filter(is_assertion, walk(func)), key=lambda n: n.start_byte)
 
 
 def message_index(call):
@@ -103,96 +165,146 @@ def message_index(call):
 
 
 def checked_parts(a):
-    """Ekspresi yang diperiksa oleh asersi (tanpa pesan)."""
-    if isinstance(a, ast.Assert):
-        return [a.test]
+    if a.type == "assert_statement":
+        return named(a)[:1]
+    positional, keywords = arguments(a)
     index = message_index(a)
-    args = a.args if index is None else a.args[:index]
-    return list(args) + [k.value for k in a.keywords if k.arg != "msg"]
+    if index is not None:
+        positional = positional[:index]
+    return positional + [value for name, value in keywords if name != "msg"]
 
 
 def has_message(a):
-    if isinstance(a, ast.Assert):
-        return a.msg is not None
-    # pytest.raises / assertRaises tidak punya pesan posisional: dikecualikan
+    if a.type == "assert_statement":
+        return len(named(a)) > 1
     if "raises" in method_name(a).lower():
         return True
+    positional, keywords = arguments(a)
     index = message_index(a)
-    return any(k.arg == "msg" for k in a.keywords) or (index is not None and len(a.args) > index)
+    return (any(name == "msg" for name, _ in keywords)
+            or (index is not None and len(positional) > index))
+
+
+def dump(node):
+    """Bentuk struktural untuk membandingkan dua ekspresi."""
+    node = unwrap(node)
+    if node.type in ("string", "integer", "float"):
+        value = literal(node)
+        return (node.type, text(node) if value is None else repr(value))
+    if not node.children:
+        return (node.type, text(node))
+    return (node.type, tuple(dump(c) for c in node.children
+                             if c.type not in ("comment", ",", "(", ")")))
 
 
 def is_trivial(a):
-    if isinstance(a, ast.Assert):
-        t = a.test
-        if isinstance(t, ast.Constant):
-            return bool(t.value)
-        return (isinstance(t, ast.Compare) and len(t.ops) == 1
-                and isinstance(t.ops[0], ast.Eq)
-                and ast.dump(t.left) == ast.dump(t.comparators[0]))
-    name, args = method_name(a), a.args
-    if name in ("assertTrue", "assertFalse") and args:
-        return isinstance(args[0], ast.Constant) and args[0].value is (name == "assertTrue")
-    return name == "assertEqual" and len(args) >= 2 and ast.dump(args[0]) == ast.dump(args[1])
+    if a.type == "assert_statement":
+        test = unwrap(named(a)[0])
+        if test.type in ("true", "ellipsis"):
+            return True
+        if test.type in ("string", "integer", "float"):
+            return bool(literal(test))
+        if test.type != "comparison_operator":
+            return False
+        operands = named(test)
+        operators = [c.type for c in test.children if not c.is_named]
+        return operators == ["=="] and dump(operands[0]) == dump(operands[1])
+    name = method_name(a)
+    positional, _ = arguments(a)
+    if name in ("assertTrue", "assertFalse") and positional:
+        return unwrap(positional[0]).type == name.removeprefix("assert").lower()
+    return (name == "assertEqual" and len(positional) >= 2
+            and dump(positional[0]) == dump(positional[1]))
 
 
 def signature(a):
-    head = "assert" if isinstance(a, ast.Assert) else dotted(a)
-    return head + "|" + "|".join(ast.dump(p) for p in checked_parts(a))
+    head = "assert" if a.type == "assert_statement" else dotted(a)
+    return (head, tuple(dump(p) for p in checked_parts(a)))
 
 
 def magic_numbers(a):
-    return [n.value for part in checked_parts(a) for n in ast.walk(part)
-            if isinstance(n, ast.Constant) and type(n.value) in (int, float)
-            and n.value not in ALLOWED_NUMBERS]
+    found = []
+    for part in checked_parts(a):
+        for n in walk(part):
+            if n.type in ("integer", "float"):
+                value = literal(n)
+                if type(value) in (int, float) and value not in ALLOWED_NUMBERS:
+                    found.append(value)
+    return found
 
 
-def is_empty(func):
-    return all(isinstance(s, ast.Pass) or (
-        isinstance(s, ast.Expr) and isinstance(s.value, ast.Constant)
-        and (s.value.value is Ellipsis or isinstance(s.value.value, str)))
-        for s in func.body)
+# ---------- Ekstraksi fungsi dan class ----------
+def collect_functions(block, cls=None):
+    """Hasil: (fungsi, class, dekorator). class = (node, dekorator)."""
+    for node in named(block):
+        decorators = []
+        if node.type == "decorated_definition":
+            decorators = [named(d)[0] for d in named(node) if d.type == "decorator"]
+            node = node.child_by_field_name("definition")
+        if node.type == "function_definition":
+            yield node, cls, decorators
+        elif node.type == "class_definition":
+            yield from collect_functions(node.child_by_field_name("body"),
+                                         (node, tuple(decorators)))
 
 
-def collect_functions(body, cls=None):
-    """Fungsi top-level dan method class, sebagai pasangan (fungsi, class)."""
-    for node in body:
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            yield node, cls
-        elif isinstance(node, ast.ClassDef):
-            yield from collect_functions(node.body, node)
+def func_name(node):
+    return text(node.child_by_field_name("name"))
 
 
 def called_names(functions):
-    """Nama fungsi yang dipanggil oleh fungsi lain (dianggap helper)."""
     names = set()
-    for func, _ in functions:
-        for n in ast.walk(func):
-            if isinstance(n, ast.Call):
+    for func, _, _ in functions:
+        for n in walk(func):
+            if n.type == "call":
                 name = dotted(n)
                 if name.startswith(("self.", "cls.")):
                     name = name.split(".", 1)[1]
-                if name != func.name:
+                if name != func_name(func):
                     names.add(name)
     return names
 
 
+def is_empty(func):
+    def empty_statement(s):
+        if s.type == "pass_statement":
+            return True
+        if s.type != "expression_statement" or len(named(s)) != 1:
+            return False
+        value = unwrap(named(s)[0])
+        if value.type == "ellipsis":
+            return True
+        return (value.type in ("string", "concatenated_string")
+                and isinstance(literal(value), str))
+
+    return all(map(empty_statement, named(func.child_by_field_name("body"))))
+
+
+def has_base_testcase(cls_node):
+    bases = cls_node.child_by_field_name("superclasses")
+    return bases is not None and any(
+        dotted(b) in ("TestCase", "unittest.TestCase") for b in named(bases))
+
+
 # ---------- Evaluasi aturan ----------
-def skip_violations(func, cls):
-    decorators = list(func.decorator_list) + (list(cls.decorator_list) if cls else [])
+def skip_violations(func, cls, decorators):
     skip_names = {"pytest.mark.skip", "pytest.mark.skipif", "unittest.skip",
                   "unittest.skipIf", "unittest.skipUnless", "skip", "skipIf", "skipUnless"}
-    lines = [d.lineno for d in decorators if dotted(d) in skip_names]
-    lines += [n.lineno for n in ast.walk(func)
-              if isinstance(n, ast.Call) and dotted(n) in ("pytest.skip", "self.skipTest")]
+    all_decorators = list(decorators) + (list(cls[1]) if cls else [])
+    lines = [line(d) for d in all_decorators if dotted(d) in skip_names]
+    lines += [line(n) for n in walk(func)
+              if n.type == "call" and dotted(n) in ("pytest.skip", "self.skipTest")]
     return lines
 
 
-def check_function(rule, value, func, cls):
-    """Daftar (baris, keterangan) pelanggaran satu aturan pada satu fungsi uji."""
+def check_function(rule, value, func, cls, decorators):
     found = assertions(func)
-    nodes = list(ast.walk(func))
+    nodes = [n for n in walk(func) if n.is_named]
     count = len(found)
-    here = func.lineno
+    here = line(func)
+
+    def calls(*names):
+        return [n for n in nodes if n.type == "call" and dotted(n) in names]
 
     if rule == "require_assert":
         return [] if count else [(here, "tidak ada asersi")]
@@ -203,68 +315,73 @@ def check_function(rule, value, func, cls):
     if rule == "require_message":
         if count < 2:
             return []
-        return [(a.lineno, "asersi tanpa pesan") for a in found if not has_message(a)]
+        return [(line(a), "asersi tanpa pesan") for a in found if not has_message(a)]
     if rule == "empty_test":
         return [(here, "test kosong")] if is_empty(func) else []
     if rule == "trivial_assert":
-        return [(a.lineno, "asersi trivial") for a in found if is_trivial(a)]
+        return [(line(a), "asersi trivial") for a in found if is_trivial(a)]
     if rule == "duplicate_assert":
         seen, result = set(), []
         for a in found:
             key = signature(a)
             if key in seen:
-                result.append((a.lineno, "asersi ganda"))
+                result.append((line(a), "asersi ganda"))
             seen.add(key)
         return result
     if rule == "conditional":
-        kinds = (ast.If, ast.For, ast.AsyncFor, ast.While, ast.Match, ast.IfExp)
-        return [(n.lineno, "logika kondisional") for n in nodes if isinstance(n, kinds)]
+        kinds = ("if_statement", "elif_clause", "for_statement", "while_statement",
+                 "match_statement", "conditional_expression")
+        return [(line(n), "logika kondisional") for n in nodes if n.type in kinds]
     if rule == "sleep":
-        return [(n.lineno, "pemanggilan sleep") for n in nodes
-                if isinstance(n, ast.Call) and dotted(n) in ("sleep", "time.sleep")]
+        return [(line(n), "pemanggilan sleep") for n in calls("sleep", "time.sleep")]
     if rule == "print_call":
-        return [(n.lineno, "pemanggilan print") for n in nodes
-                if isinstance(n, ast.Call) and dotted(n) == "print"]
+        return [(line(n), "pemanggilan print") for n in calls("print")]
     if rule == "skip":
-        return [(line, "test di-skip") for line in skip_violations(func, cls)]
+        return [(n, "test di-skip") for n in skip_violations(func, cls, decorators)]
     if rule == "exception_handling":
-        kinds = (ast.Try, getattr(ast, "TryStar", ast.Try), ast.Raise)
-        return [(n.lineno, "try/raise di dalam test") for n in nodes if isinstance(n, kinds)]
+        return [(line(n), "try/raise di dalam test") for n in nodes
+                if n.type in ("try_statement", "raise_statement")]
     if rule == "magic_number":
-        return [(a.lineno, "angka ajaib " + ", ".join(map(str, numbers)))
+        return [(line(a), "angka ajaib " + ", ".join(map(str, numbers)))
                 for a in found if (numbers := magic_numbers(a))]
     raise ValueError(f"Aturan tidak dikenal: {rule}")
 
 
 def evaluate(source, rules):
     """Kembalikan (jumlah_fungsi_uji, [(label, [pelanggaran])])."""
-    functions = list(collect_functions(ast.parse(source).body))
+    root = PY_PARSER.parse(source.encode("utf-8")).root_node
+    if root.has_error:
+        raise SyntaxError("berkas Python memiliki kesalahan sintaks")
+
+    functions = list(collect_functions(root))
     config = dict(rules)
     prefix = config.get("prefix", "test_")
     class_prefix = config.get("class_prefix", "Test")
 
-    tests = [(f, c) for f, c in functions if f.name.startswith(prefix)]
+    tests = [f for f in functions if func_name(f[0]).startswith(prefix)]
     helpers = called_names(functions)
-    misnamed = [(f, c) for f, c in functions
-                if not f.name.startswith((prefix, "_"))
-                and f.name not in helpers and assertions(f)]
+    misnamed = [f for f in functions
+                if not func_name(f[0]).startswith((prefix, "_"))
+                and func_name(f[0]) not in helpers and assertions(f[0])]
 
     results = []
     for rule, value in rules:
         violations = []
         if rule == "prefix":
-            violations = [(f.lineno, f.name, f"nama tidak diawali '{value}'") for f, _ in misnamed]
+            violations = [(line(f), func_name(f), f"nama tidak diawali '{value}'")
+                          for f, _, _ in misnamed]
         elif rule == "class_prefix":
-            classes = {c for _, c in tests + misnamed if c}
+            # kunci posisi agar satu class hanya dilaporkan sekali
+            classes = {c[0].start_byte: c[0] for _, c, _ in tests + misnamed if c}
             violations = [
-                (c.lineno, c.name, f"class tidak diawali '{value}'")
-                for c in classes
-                if not c.name.startswith(class_prefix)
-                and not any(dotted(b) in ("TestCase", "unittest.TestCase") for b in c.bases)]
+                (line(c), func_name(c), f"class tidak diawali '{value}'")
+                for c in classes.values()
+                if not func_name(c).startswith(class_prefix) and not has_base_testcase(c)]
         else:
-            for func, cls in tests:
-                violations += [(line, func.name, why)
-                               for line, why in check_function(rule, value, func, cls)]
+            for func, cls, decorators in tests:
+                violations += [
+                    (number, func_name(func), why)
+                    for number, why in check_function(rule, value, func, cls, decorators)]
         results.append((label(rule, value), sorted(violations)))
     return len(tests), results
 
