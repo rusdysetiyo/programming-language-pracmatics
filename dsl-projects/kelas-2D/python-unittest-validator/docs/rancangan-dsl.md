@@ -2,7 +2,7 @@
 
 ## 1. Identitas Proyek
 - **Nama DSL:** Python Unit Test Validator DSL
-- **Nama Kelompok:** `[Isi Nama Kelompok]`
+- **Nama Kelompok:** `Komisi Pemberantasan Test Palsu`
 - **Anggota Kelompok:**
   1. `Gharin Fawwaz - 251524102`
   2. `Rusdya Setiyo Aji - 251524122`
@@ -28,7 +28,7 @@ Deteksi manual terhadap pelanggaran tersebut melelahkan dan rawan terlewat, seda
 
 ### Tujuan
 1. Merancang DSL sederhana menggunakan notasi EBNF dan parser **Lark** untuk menuliskan aturan validasi *unit test* Python.
-2. Memanfaatkan **Tree-sitter** (`tree-sitter-python`) untuk mem-parsing berkas *unit test* Python menjadi *Concrete Syntax Tree* (CST) dan mengekstrak informasi strukturalnya.
+2. Memanfaatkan **Tree-sitter** (`tree-sitter-python`) untuk mem-parsing berkas *unit test* menjadi *Concrete Syntax Tree* (CST) dan mengekstrak informasi strukturalnya.
 3. Mengembangkan *interpreter* dan *rule evaluator* yang membandingkan aturan pada berkas `.dsl` dengan hasil ekstraksi CST dari berkas `.py`.
 4. Menghasilkan laporan hasil analisis statis (`PASS` / `FAIL`) secara otomatis dan mudah dibaca.
 
@@ -57,6 +57,12 @@ Sebagian besar sumber acuan test smell (terutama `tsDetect`) dirancang dan dieva
 | `System.out.println` dan sejenisnya | `print()` |
 | `try/catch` dan `throw` | `try/except` dan `raise` |
 | `if`, `switch`, `for`, `while`, ekspresi kondisional | `if`, `match`, `for`, `while`, ekspresi kondisional |
+
+### Alasan Pemilihan Acuan
+- **Peruma et al. (2020)** merumuskan aturan deteksi yang eksplisit per smell, sehingga dapat diterjemahkan langsung menjadi rule DSL.
+- **van Deursen et al. (2001)** memberikan definisi awal *test smell* beserta refactoring untuk memperbaikinya.
+- **Garousi & Küçük (2018)** merangkum literatur akademik dan industri sebagai landasan latar belakang.
+- **Dokumentasi `pytest` dan `unittest`** adalah sumber resmi konvensi penemuan test di Python.
 
 ### Ketentuan yang Digunakan
 
@@ -114,7 +120,7 @@ Pengguna tidak wajib memakai semua aturan; cukup tulis aturan yang diinginkan.
    - *Calon test salah nama* adalah fungsi atau method yang **berisi asersi tetapi namanya tidak diawali prefiks**. Keberadaannya dilaporkan oleh `REQUIRE PREFIX`. Dikecualikan: fungsi berawalan `_` dan fungsi yang dipanggil dari fungsi lain di berkas yang sama (dianggap *helper*).
    - *Class uji* adalah class berawalan `Test` (atau nilai pada `REQUIRE CLASS_PREFIX`) atau turunan `unittest.TestCase`, yaitu class dengan basis `TestCase` atau `unittest.TestCase`.
    - Karena kandidat ditentukan dari keberadaan asersi, helper asersi yang tidak berawalan `_` dan tidak dipanggil di berkas yang sama, serta *hook* `unittest` atau *fixture* `pytest` yang berisi asersi, dapat terlapor keliru (*false positive*). Sebaliknya, test salah nama yang sama sekali tidak berisi asersi tidak terdeteksi oleh `REQUIRE PREFIX`.
-5. **Aturan `ASSERT_MESSAGE`** mengikuti `tsDetect`: pelanggaran hanya terjadi jika sebuah fungsi uji memiliki **lebih dari satu** asersi dan sebagian di antaranya tidak berpesan. Pengenalan pesan pada `self.assert*` didasarkan pada argumen `msg=` atau jumlah argumen posisional untuk metode umum (`assertEqual`, `assertTrue`, dan sejenisnya).
+5. **Aturan `ASSERT_MESSAGE`** mengikuti `tsDetect` (dengan pengecualian `pytest.raises` dan `self.assertRaises*`, yang tidak diwajibkan berpesan): pelanggaran hanya terjadi jika sebuah fungsi uji memiliki **lebih dari satu** asersi dan sebagian di antaranya tidak berpesan. Pengenalan pesan pada `self.assert*` didasarkan pada argumen `msg=` atau jumlah argumen posisional untuk metode umum (`assertEqual`, `assertTrue`, dan sejenisnya).
 6. **Aturan `MAGIC_NUMBER`** bersifat **ketat**: seluruh literal numerik (`integer` dan `float`) di mana pun di dalam ekspresi asersi dianggap pelanggaran, termasuk yang bersarang. Nilai `0`, `1`, `-1`, `0.0`, `1.0` dikecualikan. `tsDetect` merumuskan aturannya sebagai literal numerik pada argumen asersi; pemeriksaan hingga ke ekspresi bersarang adalah keputusan desain penulis yang lebih ketat daripada acuan.
    - Pada `assert`, seluruh sub-ekspresi diperiksa. Contoh: `assert add(2, 3) == expected` melanggar karena `2` dan `3`; `assert apply_discount(100) == 90` melanggar karena `100` dan `90`.
    - Pada `self.assert*` dan `pytest.raises`, semua argumen diperiksa (termasuk argumen kata kunci seperti `places=2`), kecuali argumen pesan (`msg`).
@@ -227,16 +233,73 @@ Aturan validasi ditulis di dalam berkas `.dsl` (contoh: `test_cases/rules.dsl`).
 Analisis semantik menggabungkan hasil ekstraksi CST **Tree-sitter** (`tree-sitter-python`) dan objek aturan hasil interpretasi **Lark**:
 
 1. **Ekstraksi CST (Jalur Source Code):**
-   - Menelusuri node `function_definition` (termasuk yang dibungkus `decorated_definition`) di *top-level* dan di dalam `class_definition`.
-   - Menandai setiap fungsi sebagai fungsi uji (nama berprefiks) atau calon test salah nama (berisi asersi, tidak berprefiks, bukan `_`, dan tidak dipanggil dari fungsi lain di berkas yang sama), sesuai Bab 4.3 butir 4. Pemeriksaan "dipanggil dari fungsi lain" memerlukan satu penelusuran tambahan terhadap node `call`.
-   - Untuk setiap `class_definition`, mengekstrak nama dan daftar basis (`argument_list`) untuk menentukan apakah class berawalan `Test` atau turunan `unittest.TestCase`.
-   - Untuk setiap fungsi uji, mengekstrak: nama fungsi (`identifier`), asersi (`assert_statement`, `call` ke `self.assert*` atau `pytest.raises`), pesan asersi, statement kosong (`pass_statement`, `ellipsis`, docstring), struktur kontrol (`if_statement`, `for_statement`, `while_statement`, `match_statement`, `conditional_expression`), `try_statement` dan `raise_statement`, `call` ke `sleep`, `print`, atau `skip`, literal numerik (`integer`, `float`) di seluruh sub-ekspresi asersi (kecuali argumen pesan), serta dekorator.
+   - Menelusuri node `function_definition` (termasuk yang dibungkus `decorated_definition`) di *top-level* dan di dalam `class_definition`, termasuk dekoratornya.
+   - Menandai setiap fungsi sebagai fungsi uji (nama berprefiks) atau calon test salah nama (berisi asersi, tidak berprefiks, bukan `_`, dan tidak dipanggil dari fungsi lain di berkas yang sama), sesuai Bab 4.3 butir 4.
+   - Untuk setiap `class_definition`, memeriksa nama dan daftar basis (`argument_list`) untuk menentukan apakah class berawalan `Test` atau turunan `unittest.TestCase`.
+   - Untuk setiap fungsi uji, memeriksa: asersi (`assert_statement`, `call` ke `self.assert*` atau `pytest.raises`), pesan asersi, isi kosong (`pass_statement`, `ellipsis`, docstring), struktur kontrol (`if_statement`, `for_statement`, `while_statement`, `match_statement`, `conditional_expression`), `try_statement` dan `raise_statement`, pemanggilan `sleep`, `print`, atau `skip`, literal numerik di dalam asersi (kecuali argumen pesan), serta dekorator.
 2. **Interpretasi DSL (Jalur Rules):**
-   - Parser Lark mengubah berkas `.dsl` menjadi parse tree, lalu *interpreter* (`Transformer`) menerjemahkan setiap node aturan menjadi objek aturan.
+   - Parser Lark mengubah berkas `.dsl` menjadi parse tree, lalu fungsi `load_rules` menerjemahkan setiap node aturan menjadi pasangan (nama aturan, nilai).
    - **Validasi semantik DSL:** nilai `MIN ASSERT_COUNT` tidak boleh lebih besar daripada `MAX ASSERT_COUNT`, dan aturan yang sama tidak boleh dideklarasikan ganda dengan nilai berbeda. Pelanggaran dilaporkan sebagai kesalahan DSL sebelum evaluasi dimulai.
 3. **Evaluasi Aturan:**
    - Setiap aturan dibandingkan dengan data hasil ekstraksi CST.
    - Jika seluruh syarat aturan terpenuhi, status aturan `PASS`; jika ada pelanggaran, status `FAIL` beserta nama fungsi dan nomor baris yang melanggar. Status keseluruhan berkas adalah `PASS` hanya jika semua aturan `PASS`.
+
+## 7. Implementasi
+
+Implementasi berada di `main.py` (Python 3.10 ke atas) dengan dependensi **Lark**, **tree-sitter**, dan **tree-sitter-python**.
+
+| Tahap | Fungsi | Penjelasan |
+|---|---|---|
+| Parsing DSL | `PARSER`, `load_rules` | Lark (parser LALR) membaca `grammar.lark`. Parse tree diubah menjadi daftar pasangan (aturan, nilai), lalu divalidasi secara semantik. |
+| Ekstraksi source code | `collect_functions`, `assertions`, `called_names` | Tree-sitter mengambil fungsi, method, asersi, dan pemanggilan antarfungsi. |
+| Evaluasi | `check_function`, `evaluate` | Setiap aturan diperiksa dan pelanggaran dicatat beserta baris dan nama. |
+| Laporan | `report` | Menampilkan `PASS`/`FAIL` per aturan dan ringkasan. |
+
+Pemakaian:
+
+```bash
+pip install -r requirements.txt
+python main.py <berkas_test.py> [berkas_aturan.dsl]
+```
+
+Jika berkas aturan tidak disebutkan, dipakai `test_cases/rules.dsl`. *Exit code*: `0` semua aturan `PASS`, `1` ada aturan `FAIL`, `2` kesalahan DSL atau berkas.
+
+---
+
+## 8. Pengujian
+
+Pengujian dijalankan dengan `python run_tests.py` menggunakan 15 aturan pada `test_cases/rules.dsl`. Rincian skenario ada di [`test_cases.md`](../test_cases/test_cases.md) dan keluaran lengkap di [`hasil_pengujian.md`](../test_cases/hasil_pengujian.md).
+
+| Kode | Berkas | Jenis | Aturan yang diharapkan FAIL | Hasil | Status |
+|---|---|---|---|---|---|
+| TC-01 | `sample_valid.py` | Valid (`pytest`) | - | 15/15 | Sesuai |
+| TC-02 | `valid_unittest.py` | Valid (`unittest`) | - | 15/15 | Sesuai |
+| TC-03 | `invalid_prefix.py` | Tidak valid | `REQUIRE PREFIX test_` | 14/15 | Sesuai |
+| TC-04 | `invalid_class_prefix.py` | Tidak valid | `REQUIRE CLASS_PREFIX Test` | 14/15 | Sesuai |
+| TC-05 | `invalid_no_assert.py` | Tidak valid | `REQUIRE ASSERT`, `MIN ASSERT_COUNT 1` | 13/15 | Sesuai |
+| TC-06 | `invalid_max_assert.py` | Tidak valid | `MAX ASSERT_COUNT 5` | 14/15 | Sesuai |
+| TC-07 | `invalid_assert_message.py` | Tidak valid | `REQUIRE ASSERT_MESSAGE` | 14/15 | Sesuai |
+| TC-08 | `invalid_empty_test.py` | Tidak valid | `FORBID EMPTY_TEST`, `REQUIRE ASSERT`, `MIN ASSERT_COUNT 1` | 12/15 | Sesuai |
+| TC-09 | `invalid_trivial_assert.py` | Tidak valid | `FORBID TRIVIAL_ASSERT` | 14/15 | Sesuai |
+| TC-10 | `invalid_duplicate_assert.py` | Tidak valid | `FORBID DUPLICATE_ASSERT` | 14/15 | Sesuai |
+| TC-11 | `invalid_conditional.py` | Tidak valid | `FORBID CONDITIONAL` | 14/15 | Sesuai |
+| TC-12 | `invalid_sleep.py` | Tidak valid | `FORBID SLEEP` | 14/15 | Sesuai |
+| TC-13 | `invalid_print.py` | Tidak valid | `FORBID PRINT` | 14/15 | Sesuai |
+| TC-14 | `invalid_skip.py` | Tidak valid | `FORBID SKIP` | 14/15 | Sesuai |
+| TC-15 | `invalid_exception_handling.py` | Tidak valid | `FORBID EXCEPTION_HANDLING` | 14/15 | Sesuai |
+| TC-16 | `invalid_magic_number.py` | Tidak valid | `FORBID MAGIC_NUMBER` | 14/15 | Sesuai |
+
+**Total: 16/16 test case sesuai ekspektasi.**
+
+---
+
+## 9. Kesimpulan
+
+DSL ini memungkinkan aturan kualitas *unit test* Python ditulis secara deklaratif dan diubah tanpa menyentuh kode program. Grammar Lark mendukung 15 aturan, dan ke-16 test case memberikan hasil sesuai ekspektasi untuk gaya `pytest` maupun `unittest`.
+
+Keterbatasannya mengikuti Bab 4.3: analisis hanya statis, kualitas asersi tidak dinilai secara semantik, dan adaptasi smell dari Java belum divalidasi secara empiris.
+
+---
 
 ## 10. Referensi
 1. Peruma, A., Almalki, K., Newman, C. D., Mkaouer, M. W., Ouni, A., & Palomba, F. (2020). *tsDetect: An Open Source Test Smells Detection Tool*. In *Proceedings of the 28th ACM Joint European Software Engineering Conference and Symposium on the Foundations of Software Engineering (ESEC/FSE ’20)*, November 8–13, 2020, Virtual Event, USA, pp. 1–5. ACM. https://doi.org/10.1145/3368089.3417921 (Situs proyek: https://testsmells.github.io/)
